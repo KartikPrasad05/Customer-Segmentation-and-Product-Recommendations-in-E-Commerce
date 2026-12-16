@@ -1,0 +1,11 @@
+{
+    "features": [
+        "Recency",
+        "Frequency",
+        "Monetary"
+    ],
+    "transform": "log1p",
+    "scaling": "StandardScaler",
+    "n_clusters": 4,
+    "random_state": 42
+}

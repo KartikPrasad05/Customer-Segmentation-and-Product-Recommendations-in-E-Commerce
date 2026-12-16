@@ -1,0 +1,2 @@
+Rows Before Cleaning,Missing CustomerID,Duplicates Removed,Cancelled Transactions Removed,Invalid Transactions Removed,Rows After Cleaning,Unique Customers,Unique Products,Unique Invoices
+541909,135080,5225,8872,40,392692,4338,3665,18532

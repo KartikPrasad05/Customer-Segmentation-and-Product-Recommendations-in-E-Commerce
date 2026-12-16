@@ -1,0 +1,67 @@
+# Secrets & credentials
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+.streamlit/secrets.toml
+secrets.toml
+*credentials*.json
+*secret*.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter & caches
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local datasets and archives
+*.zip
+*.rar
+*.7z
+online_retail.csv
+
+# Temporary and log files
+*.log
+*.tmp
+*.bak
+
+# Local database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Streamlit cache
+.streamlit/secrets.toml
+
+# Local project reference files
+project_python_files.txt
+
+Shopper_Spectrum/outputs/cleaned_data.csv
+
+Shopper_Spectrum/outputs/customer_segments.csv
+
+Shopper_Spectrum/outputs/rfm_data.csv
+
+Shopper_Spectrum/models/item_matrix.pkl
+
+Shopper_Spectrum/models/product_recommender.pkl
