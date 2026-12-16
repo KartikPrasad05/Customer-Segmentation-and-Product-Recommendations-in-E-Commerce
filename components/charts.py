@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
@@ -13,14 +12,6 @@ SOFT_TEAL = "#0D9488"
 SLATE_GREY = "#64748B"
 LIGHT_GREY = "#E2E8F0"
 TEXT_DARK = "#111827"
-
-SEGMENT_COLORS = {
-    "High-Value": "#2563EB",
-    "Regular": "#0D9488",
-    "Occasional": "#64748B",
-    "At-Risk": "#DC2626",
-}
-SEGMENT_ORDER = ["High-Value", "Regular", "Occasional", "At-Risk"]
 
 
 def _apply_clean_layout(
@@ -70,8 +61,28 @@ def _apply_clean_layout(
     return fig
 
 
+def _empty_figure(message: str = "No data available", height: int = 320) -> go.Figure:
+    """Return a clean empty placeholder figure when a dataset is empty."""
+    fig = go.Figure()
+    fig.add_annotation(
+        text=message,
+        x=0.5,
+        y=0.5,
+        xref="paper",
+        yref="paper",
+        showarrow=False,
+        font=dict(size=13, color=SLATE_GREY),
+    )
+    fig.update_xaxes(visible=False)
+    fig.update_yaxes(visible=False)
+    return _apply_clean_layout(fig, height=height)
+
+
 def plot_monthly_revenue_trend(monthly_sales: pd.DataFrame) -> go.Figure:
-    """Line chart of monthly revenue."""
+    """Line chart of monthly revenue in GBP."""
+    if monthly_sales.empty:
+        return _empty_figure("No monthly sales data available.", height=330)
+
     fig = go.Figure(
         go.Scatter(
             x=monthly_sales["Month"],
@@ -81,21 +92,59 @@ def plot_monthly_revenue_trend(monthly_sales: pd.DataFrame) -> go.Figure:
             marker=dict(size=6, color=PRIMARY_BLUE),
             fill="tozeroy",
             fillcolor="rgba(37, 99, 235, 0.08)",
-            hovertemplate="<b>%{x}</b><br>Revenue: $%{y:,.0f}<extra></extra>",
+            hovertemplate="<b>%{x}</b><br>Revenue: £%{y:,.0f}<extra></extra>",
         )
     )
-    return _apply_clean_layout(fig, height=330, x_title="Month", y_title="Revenue ($)")
+    return _apply_clean_layout(fig, height=330, x_title="Month", y_title="Revenue (£)")
+
+
+def plot_monthly_sales_trend(monthly_sales: pd.DataFrame) -> go.Figure:
+    """Dual-axis chart for monthly revenue (GBP) and order volume."""
+    if monthly_sales.empty:
+        return _empty_figure("No monthly sales data available.", height=340)
+
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    fig.add_trace(
+        go.Bar(
+            x=monthly_sales["Month"],
+            y=monthly_sales["Orders"],
+            name="Orders",
+            marker_color="rgba(13, 148, 136, 0.28)",
+            hovertemplate="<b>%{x}</b><br>Orders: %{y:,}<extra></extra>",
+        ),
+        secondary_y=True,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=monthly_sales["Month"],
+            y=monthly_sales["Revenue"],
+            name="Revenue (£)",
+            mode="lines+markers",
+            line=dict(color=PRIMARY_BLUE, width=2.5),
+            marker=dict(size=6, color=PRIMARY_BLUE),
+            hovertemplate="<b>%{x}</b><br>Revenue: £%{y:,.0f}<extra></extra>",
+        ),
+        secondary_y=False,
+    )
+    _apply_clean_layout(fig, height=340, x_title="Month", show_legend=True)
+    fig.update_yaxes(title_text="Revenue (£)", secondary_y=False)
+    fig.update_yaxes(title_text="Orders", showgrid=False, secondary_y=True)
+    return fig
 
 
 def plot_top_products_bar(
     top_products: pd.DataFrame,
     metric: str = "Revenue",
-    x_label: str = "Revenue ($)",
+    x_label: str = "Revenue (£)",
     color: str = PRIMARY_BLUE,
+    top_n: int = 10,
 ) -> go.Figure:
-    """Horizontal bar chart for top 10 products by revenue or quantity."""
-    df = top_products.sort_values(metric, ascending=True)
-    value_fmt = "$%{x:,.0f}" if metric == "Revenue" else "%{x:,.0f} units"
+    """Horizontal bar chart for top N products by revenue or quantity."""
+    if top_products.empty or metric not in top_products.columns:
+        return _empty_figure("No product performance data available.", height=340)
+
+    df = top_products.nlargest(top_n, metric).sort_values(metric, ascending=True)
+    value_fmt = "£%{x:,.0f}" if metric == "Revenue" else "%{x:,.0f} units"
     fig = go.Figure(
         go.Bar(
             x=df[metric],
@@ -113,10 +162,14 @@ def plot_country_bar(
     metric: str = "Transactions",
     y_label: str = "Transactions",
     color: str = SOFT_TEAL,
+    top_n: int = 10,
 ) -> go.Figure:
     """Bar chart of transactions or revenue by country."""
-    df = country_sales.sort_values(metric, ascending=False)
-    value_fmt = "$%{y:,.0f}" if metric == "Revenue" else "%{y:,.0f}"
+    if country_sales.empty or metric not in country_sales.columns:
+        return _empty_figure("No country data available.", height=330)
+
+    df = country_sales.nlargest(top_n, metric)
+    value_fmt = "£%{y:,.0f}" if metric == "Revenue" else "%{y:,.0f}"
     fig = go.Figure(
         go.Bar(
             x=df["Country"],
@@ -128,225 +181,29 @@ def plot_country_bar(
     return _apply_clean_layout(fig, height=330, x_title="Country", y_title=y_label)
 
 
-def plot_purchase_distribution(rfm_df: pd.DataFrame) -> go.Figure:
-    """Histogram of customer purchase frequency."""
-    fig = go.Figure(
-        go.Histogram(
-            x=rfm_df["Frequency"],
-            nbinsx=20,
-            marker_color=PRIMARY_BLUE,
-            opacity=0.88,
-            hovertemplate="Orders: %{x}<br>Customers: %{y}<extra></extra>",
-        )
-    )
-    return _apply_clean_layout(
-        fig, height=330, x_title="Number of Purchases", y_title="Customer Count"
-    )
-
-
-def plot_segment_donut(rfm_df: pd.DataFrame) -> go.Figure:
-    """Donut chart of customer segment distribution."""
-    counts = (
-        rfm_df["Segment"]
-        .value_counts()
-        .reindex(SEGMENT_ORDER, fill_value=0)
-        .reset_index()
-    )
-    counts.columns = ["Segment", "Count"]
-    colors = [SEGMENT_COLORS[s] for s in counts["Segment"]]
+def plot_order_value_distribution(order_distribution: pd.DataFrame) -> go.Figure:
+    """Bar chart of aggregated order counts by order value range (GBP)."""
+    if order_distribution.empty:
+        return _empty_figure("No order value distribution available.", height=330)
 
     fig = go.Figure(
-        go.Pie(
-            labels=counts["Segment"],
-            values=counts["Count"],
-            hole=0.58,
-            marker=dict(colors=colors, line=dict(color="#FFFFFF", width=2)),
-            textinfo="percent+label",
-            textfont=dict(size=11, color=TEXT_DARK),
-            hovertemplate="<b>%{label}</b><br>Customers: %{value:,}<br>Share: %{percent}<extra></extra>",
-        )
-    )
-    return _apply_clean_layout(fig, height=340, show_legend=False)
-
-
-def plot_rfm_comparison(rfm_df: pd.DataFrame) -> go.Figure:
-    """Normalized RFM comparison bar chart across customer segments."""
-    summary = (
-        rfm_df.groupby("Segment")[["Recency", "Frequency", "Monetary"]]
-        .mean()
-        .reindex(SEGMENT_ORDER)
-    )
-    norm = summary / summary.max()
-
-    fig = go.Figure()
-    metric_colors = {
-        "Recency": SLATE_GREY,
-        "Frequency": SOFT_TEAL,
-        "Monetary": PRIMARY_BLUE,
-    }
-    for col in ["Recency", "Frequency", "Monetary"]:
-        fig.add_trace(
-            go.Bar(
-                name=col,
-                x=norm.index,
-                y=norm[col],
-                marker_color=metric_colors[col],
-                customdata=summary[col],
-                hovertemplate=(
-                    f"<b>%{{x}}</b><br>{col} (Normalized): %{{y:.2f}}"
-                    f"<br>Avg {col}: %{{customdata:,.1f}}<extra></extra>"
-                ),
-            )
-        )
-    fig.update_layout(barmode="group")
-    return _apply_clean_layout(
-        fig,
-        height=340,
-        x_title="Customer Segment",
-        y_title="Normalized Score (0–1)",
-        show_legend=True,
-    )
-
-
-def plot_segmentation_scatter(rfm_df: pd.DataFrame) -> go.Figure:
-    """Scatter plot of Recency vs Monetary colored by segment."""
-    sample_df = rfm_df.sample(n=min(600, len(rfm_df)), random_state=42)
-    fig = px.scatter(
-        sample_df,
-        x="Recency",
-        y="Monetary",
-        color="Segment",
-        size="Frequency",
-        size_max=16,
-        category_orders={"Segment": SEGMENT_ORDER},
-        color_discrete_map=SEGMENT_COLORS,
-        hover_data={"CustomerID": True, "Frequency": True, "Recency": True, "Monetary": ":.2f"},
-    )
-    fig.update_traces(marker=dict(opacity=0.78, line=dict(width=0.5, color="#FFFFFF")))
-    return _apply_clean_layout(
-        fig,
-        height=360,
-        x_title="Recency (Days Since Last Purchase)",
-        y_title="Monetary Value ($)",
-        show_legend=True,
-    )
-
-
-def plot_rfm_metrics_comparison(rfm_df: pd.DataFrame) -> go.Figure:
-    """Side-by-side average Recency, Frequency, and Monetary metrics by segment."""
-    summary = (
-        rfm_df.groupby("Segment")[["Recency", "Frequency", "Monetary"]]
-        .mean()
-        .reindex(SEGMENT_ORDER)
-    )
-    fig = make_subplots(
-        rows=1,
-        cols=3,
-        subplot_titles=("Avg Recency (Days)", "Avg Frequency (Orders)", "Avg Monetary ($)"),
-        horizontal_spacing=0.1,
-    )
-    colors = [SEGMENT_COLORS[s] for s in summary.index]
-
-    fig.add_trace(
         go.Bar(
-            x=summary.index,
-            y=summary["Recency"],
-            marker_color=colors,
-            hovertemplate="<b>%{x}</b><br>Avg Recency: %{y:.1f} days<extra></extra>",
-        ),
-        row=1,
-        col=1,
-    )
-    fig.add_trace(
-        go.Bar(
-            x=summary.index,
-            y=summary["Frequency"],
-            marker_color=colors,
-            hovertemplate="<b>%{x}</b><br>Avg Frequency: %{y:.1f} orders<extra></extra>",
-        ),
-        row=1,
-        col=2,
-    )
-    fig.add_trace(
-        go.Bar(
-            x=summary.index,
-            y=summary["Monetary"],
-            marker_color=colors,
-            hovertemplate="<b>%{x}</b><br>Avg Monetary: $%{y:,.0f}<extra></extra>",
-        ),
-        row=1,
-        col=3,
-    )
-    _apply_clean_layout(fig, height=340, show_legend=False)
-    fig.update_annotations(font=dict(size=12, color=TEXT_DARK))
-    return fig
-
-
-def plot_monthly_sales_trend(monthly_sales: pd.DataFrame) -> go.Figure:
-    """Dual-axis chart for monthly revenue and order volume."""
-    fig = make_subplots(specs=[[{"secondary_y": True}]])
-    fig.add_trace(
-        go.Bar(
-            x=monthly_sales["Month"],
-            y=monthly_sales["Orders"],
-            name="Orders",
-            marker_color="rgba(13, 148, 136, 0.28)",
-            hovertemplate="<b>%{x}</b><br>Orders: %{y:,}<extra></extra>",
-        ),
-        secondary_y=True,
-    )
-    fig.add_trace(
-        go.Scatter(
-            x=monthly_sales["Month"],
-            y=monthly_sales["Revenue"],
-            name="Revenue ($)",
-            mode="lines+markers",
-            line=dict(color=PRIMARY_BLUE, width=2.5),
-            marker=dict(size=6, color=PRIMARY_BLUE),
-            hovertemplate="<b>%{x}</b><br>Revenue: $%{y:,.0f}<extra></extra>",
-        ),
-        secondary_y=False,
-    )
-    _apply_clean_layout(fig, height=340, x_title="Month", show_legend=True)
-    fig.update_yaxes(title_text="Revenue ($)", secondary_y=False)
-    fig.update_yaxes(title_text="Orders", showgrid=False, secondary_y=True)
-    return fig
-
-
-def plot_transaction_value_distribution(transaction_values: pd.Series) -> go.Figure:
-    """Histogram of transaction values."""
-    fig = go.Figure(
-        go.Histogram(
-            x=transaction_values,
-            nbinsx=30,
+            x=order_distribution["OrderValueRange"],
+            y=order_distribution["OrderCount"],
             marker_color=SOFT_TEAL,
-            opacity=0.88,
-            hovertemplate="Order Value: $%{x:,.0f}<br>Count: %{y}<extra></extra>",
+            hovertemplate="<b>%{x}</b><br>Orders: %{y:,}<extra></extra>",
         )
     )
     return _apply_clean_layout(
-        fig, height=330, x_title="Transaction Value ($)", y_title="Number of Orders"
-    )
-
-
-def plot_customer_spending_distribution(rfm_df: pd.DataFrame) -> go.Figure:
-    """Histogram of total customer spending."""
-    fig = go.Figure(
-        go.Histogram(
-            x=rfm_df["Monetary"],
-            nbinsx=30,
-            marker_color=PRIMARY_BLUE,
-            opacity=0.85,
-            hovertemplate="Total Spend: $%{x:,.0f}<br>Customers: %{y}<extra></extra>",
-        )
-    )
-    return _apply_clean_layout(
-        fig, height=330, x_title="Total Customer Spend ($)", y_title="Customer Count"
+        fig, height=330, x_title="Order Value Range (£)", y_title="Number of Orders"
     )
 
 
 def plot_elbow_curve(elbow_df: pd.DataFrame, optimal_k: int = 4) -> go.Figure:
     """Line chart for the K-Means elbow curve."""
+    if elbow_df.empty:
+        return _empty_figure("No elbow evaluation data available.", height=320)
+
     fig = go.Figure(
         go.Scatter(
             x=elbow_df["k"],
@@ -361,7 +218,7 @@ def plot_elbow_curve(elbow_df: pd.DataFrame, optimal_k: int = 4) -> go.Figure:
         x=optimal_k,
         line_dash="dash",
         line_color=SOFT_TEAL,
-        annotation_text=f"Selected k={optimal_k}",
+        annotation_text=f"Deployed k={optimal_k}",
         annotation_position="top right",
     )
     return _apply_clean_layout(
@@ -369,17 +226,30 @@ def plot_elbow_curve(elbow_df: pd.DataFrame, optimal_k: int = 4) -> go.Figure:
     )
 
 
-def plot_silhouette_scores(silhouette_df: pd.DataFrame, optimal_k: int = 4) -> go.Figure:
+def plot_silhouette_scores(
+    silhouette_df: pd.DataFrame,
+    optimal_k: int = 4,
+    best_k: int | None = None,
+) -> go.Figure:
     """Bar chart comparing silhouette scores across cluster counts."""
-    colors = [
-        PRIMARY_BLUE if k == optimal_k else "#CBD5E1" for k in silhouette_df["k"]
-    ]
+    if silhouette_df.empty:
+        return _empty_figure("No silhouette evaluation data available.", height=320)
+
+    colors = []
+    for k_val in silhouette_df["k"]:
+        if int(k_val) == optimal_k:
+            colors.append(PRIMARY_BLUE)
+        elif best_k is not None and int(k_val) == best_k:
+            colors.append(SOFT_TEAL)
+        else:
+            colors.append("#CBD5E1")
+
     fig = go.Figure(
         go.Bar(
             x=silhouette_df["k"].astype(str),
             y=silhouette_df["SilhouetteScore"],
             marker_color=colors,
-            hovertemplate="k = %{x}<br>Silhouette Score: %{y:.2f}<extra></extra>",
+            hovertemplate="k = %{x}<br>Silhouette Score: %{y:.4f}<extra></extra>",
         )
     )
     return _apply_clean_layout(
@@ -388,16 +258,20 @@ def plot_silhouette_scores(silhouette_df: pd.DataFrame, optimal_k: int = 4) -> g
 
 
 def plot_cluster_profiles_heatmap(cluster_profiles: pd.DataFrame) -> go.Figure:
-    """Normalized heatmap of RFM cluster profiles."""
-    metrics = ["Recency (Days)", "Frequency (Orders)", "Monetary ($)"]
-    raw = cluster_profiles.set_index("Segment")[metrics]
-    norm = raw / raw.max()
+    """Normalized heatmap of aggregate RFM cluster profiles (GBP)."""
+    metrics = ["Recency (Days)", "Frequency (Orders)", "Monetary (£)"]
+    if cluster_profiles.empty or not set(metrics + ["Segment"]).issubset(cluster_profiles.columns):
+        return _empty_figure("No cluster profile data available.", height=320)
+
+    raw = cluster_profiles.set_index("Segment")[metrics].astype(float)
+    col_max = raw.max().replace(0, 1.0)
+    norm = (raw / col_max).fillna(0.0)
 
     text_vals = [
         [
-            f"{raw.loc[seg, 'Recency (Days)']:.0f}d",
-            f"{raw.loc[seg, 'Frequency (Orders)']:.1f}",
-            f"${raw.loc[seg, 'Monetary ($)']:.0f}",
+            f"{raw.loc[seg, 'Recency (Days)']:.1f}d",
+            f"{raw.loc[seg, 'Frequency (Orders)']:.2f}",
+            f"£{raw.loc[seg, 'Monetary (£)']:,.2f}",
         ]
         for seg in raw.index
     ]
@@ -418,13 +292,17 @@ def plot_cluster_profiles_heatmap(cluster_profiles: pd.DataFrame) -> go.Figure:
 
 
 def plot_product_similarity_heatmap(labels: list[str], matrix: np.ndarray) -> go.Figure:
-    """Heatmap of sample item-to-item cosine similarity scores."""
+    """Heatmap of item-to-item cosine similarity scores."""
+    if not labels or matrix.size == 0:
+        return _empty_figure("No similarity matrix available.", height=320)
+
+    clean_matrix = np.nan_to_num(np.asarray(matrix, dtype=float), nan=0.0)
     fig = go.Figure(
         go.Heatmap(
-            z=matrix,
+            z=clean_matrix,
             x=labels,
             y=labels,
-            text=np.round(matrix, 2),
+            text=np.round(clean_matrix, 2),
             texttemplate="%{text:.2f}",
             colorscale=[[0.0, "#F8FAFC"], [0.5, "#99F6E4"], [1.0, "#0D9488"]],
             zmin=0,

@@ -216,13 +216,10 @@ def render_kpi_row(items: list[dict]) -> None:
         caption_html = f'<div class="ss-kpi-caption">{caption}</div>' if caption else ""
         with col:
             st.markdown(
-                f"""
-                <div class="ss-kpi-card">
-                    <div class="ss-kpi-label">{label}</div>
-                    <div class="ss-kpi-value">{value}</div>
-                    {caption_html}
-                </div>
-                """,
+                f'<div class="ss-kpi-card">'
+                f'<div class="ss-kpi-label">{label}</div>'
+                f'<div class="ss-kpi-value">{value}</div>'
+                f'{caption_html}</div>',
                 unsafe_allow_html=True,
             )
 
@@ -266,7 +263,7 @@ def render_prediction_result(result: dict) -> None:
             st.caption(
                 f"Recency: {inputs.get('recency', '-')} days  |  "
                 f"Frequency: {inputs.get('frequency', '-')} orders  |  "
-                f"Monetary: ${inputs.get('monetary', 0):,.2f}"
+                f"Monetary: £{inputs.get('monetary', 0):,.2f}"
             )
 
 
@@ -279,19 +276,22 @@ def render_recommendation_cards(recommendations: list[dict], query_product: str)
         unsafe_allow_html=True,
     )
     for rec in recommendations:
+        code = html.escape(str(rec.get("product_code", "")))
         name = html.escape(str(rec.get("product_name", "Unknown Product")))
         score = rec.get("similarity_score")
+        code_html = (
+            f'<span style="font-size:0.78rem; color:#64748B; margin-left:0.5rem;">[{code}]</span>'
+            if code
+            else ""
+        )
         score_html = (
             f'<span class="ss-rec-score">Similarity: {score:.1%}</span>'
             if isinstance(score, (int, float))
             else ""
         )
         st.markdown(
-            f"""
-            <div class="ss-rec-item">
-                <span class="ss-rec-name">{name.upper()}</span>
-                {score_html}
-            </div>
-            """,
+            f'<div class="ss-rec-item">'
+            f'<span class="ss-rec-name">{name.upper()}{code_html}</span>'
+            f'{score_html}</div>',
             unsafe_allow_html=True,
         )

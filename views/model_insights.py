@@ -17,28 +17,32 @@ from services import get_model_evaluation_data
 
 
 def render_model_insights() -> None:
-    """Render compact model evaluation visualizations using placeholder/sample outputs."""
+    """Render model evaluation visualizations from saved evaluation artifacts."""
     eval_data = get_model_evaluation_data()
     optimal_k = eval_data["optimal_k"]
-    best_silhouette = eval_data["silhouette"].loc[
-        eval_data["silhouette"]["k"] == optimal_k, "SilhouetteScore"
-    ].iloc[0]
-
+    selected_silhouette = eval_data["silhouette_score"]
+    best_k = eval_data["best_silhouette_k"]
+    best_silhouette = eval_data["best_silhouette_score"]
     is_placeholder = eval_data.get("is_placeholder", False)
 
     render_page_header(
         title="Model Insights",
-        subtitle="Evaluation metrics for customer clustering and item-based similarity.",
+        subtitle="Evaluation metrics for customer clustering (K-Means) and item-based similarity.",
         is_placeholder=is_placeholder,
     )
 
     render_kpi_row(
         [
-            {"label": "Selected Clusters (k)", "value": str(optimal_k), "caption": "Elbow & Silhouette"},
+            {"label": "Deployed Clusters (k)", "value": str(optimal_k), "caption": "Selected K-Means model"},
             {
-                "label": "Silhouette Score",
-                "value": f"{best_silhouette:.2f}",
-                "caption": "Sample evaluation" if is_placeholder else f"At k={optimal_k}",
+                "label": f"Model Silhouette (k={optimal_k})",
+                "value": f"{selected_silhouette:.4f}",
+                "caption": "Deployed configuration",
+            },
+            {
+                "label": f"Best Silhouette (k={best_k})",
+                "value": f"{best_silhouette:.4f}",
+                "caption": "Highest evaluated score",
             },
             {"label": "Similarity Metric", "value": "Cosine", "caption": "Item-based"},
         ]
@@ -52,37 +56,44 @@ def render_model_insights() -> None:
             render_chart_header("K-Means Elbow Curve", "Within-cluster sum of squares across k")
             st.plotly_chart(
                 plot_elbow_curve(eval_data["elbow"], optimal_k=optimal_k),
-                use_container_width=True,
+                width="stretch",
                 config={"displayModeBar": False},
             )
 
     with col_right:
         with st.container(border=True):
-            render_chart_header("Silhouette Score Comparison", "Cluster separation quality across k")
+            render_chart_header(
+                "Silhouette Score Comparison",
+                f"Blue: deployed k={optimal_k} ({selected_silhouette:.4f}) | Teal: highest k={best_k} ({best_silhouette:.4f})",
+            )
             st.plotly_chart(
-                plot_silhouette_scores(eval_data["silhouette"], optimal_k=optimal_k),
-                use_container_width=True,
+                plot_silhouette_scores(
+                    eval_data["silhouette"],
+                    optimal_k=optimal_k,
+                    best_k=best_k,
+                ),
+                width="stretch",
                 config={"displayModeBar": False},
             )
 
     col_b_left, col_b_right = st.columns(2, gap="large")
     with col_b_left:
         with st.container(border=True):
-            render_chart_header("Customer Cluster Profiles", "Average RFM characteristics per segment")
+            render_chart_header("Customer Cluster Profiles", "Average RFM characteristics per segment (£)")
             st.plotly_chart(
                 plot_cluster_profiles_heatmap(eval_data["cluster_profiles"]),
-                use_container_width=True,
+                width="stretch",
                 config={"displayModeBar": False},
             )
 
     with col_b_right:
         with st.container(border=True):
-            render_chart_header("Product Similarity Heatmap", "Sample pairwise product similarity scores")
+            render_chart_header("Product Similarity Heatmap", "Pairwise item similarity scores")
             st.plotly_chart(
                 plot_product_similarity_heatmap(
                     eval_data["similarity_labels"],
                     eval_data["similarity_matrix"],
                 ),
-                use_container_width=True,
+                width="stretch",
                 config={"displayModeBar": False},
             )
